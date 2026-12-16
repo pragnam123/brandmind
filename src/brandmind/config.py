@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_model: str = "nvidia/nemotron-3-ultra-550b-a55b:free"
     llm_fallback_models: str = "z-ai/glm-5.3:free,kilo-auto/free"
-    llm_timeout_seconds: float = 120.0
+    llm_timeout_seconds: float = 60.0
 
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dim: int = 384

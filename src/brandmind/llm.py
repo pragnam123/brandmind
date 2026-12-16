@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
@@ -43,6 +44,9 @@ class LLMClient(ABC):
         """Generate a completion from chat messages."""
 
 
+logger = logging.getLogger("brandmind.llm")
+
+
 class LLMError(RuntimeError):
     """Raised when no configured model could answer. Never contains the API key."""
 
@@ -56,7 +60,7 @@ class OpenAICompatibleLLMClient(LLMClient):
         model: str,
         api_key: str = "",
         fallback_models: list[str] | None = None,
-        timeout: float = 120.0,
+        timeout: float = 60.0,
         retry_delay: float = 5.0,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
@@ -91,9 +95,17 @@ class OpenAICompatibleLLMClient(LLMClient):
                         "max_tokens": max_tokens,
                     }
                     try:
-                        resp = await client.post(f"{self.base_url}/chat/completions", json=payload)
+                        # A deadline for the whole reply: httpx timeouts restart with every byte,
+                        # so a gateway that sends keep-alive bytes could otherwise hang forever.
+                        async with asyncio.timeout(self.timeout):
+                            resp = await client.post(
+                                f"{self.base_url}/chat/completions", json=payload
+                            )
+                    except (TimeoutError, httpx.TimeoutException):
+                        self._note(failures, f"{model}: no reply within {self.timeout:.0f}s")
+                        break
                     except httpx.TransportError as exc:
-                        failures.append(f"{model}: {type(exc).__name__}")
+                        self._note(failures, f"{model}: {type(exc).__name__}")
                         continue
                     if resp.status_code in {401, 403}:
                         raise LLMError(f"Model endpoint refused the request (HTTP {resp.status_code}).")
@@ -101,14 +113,19 @@ class OpenAICompatibleLLMClient(LLMClient):
                         parsed = self._parse(resp, model)
                         if parsed is not None:
                             return parsed
-                        failures.append(f"{model}: empty reply")
+                        self._note(failures, f"{model}: empty reply")
                         continue
-                    failures.append(f"{model}: HTTP {resp.status_code}")
+                    self._note(failures, f"{model}: HTTP {resp.status_code}")
                     if resp.status_code == 404:
                         break
                     if attempt == 0:
                         await asyncio.sleep(self.retry_delay)
         raise LLMError("No model could answer. " + "; ".join(failures))
+
+    @staticmethod
+    def _note(failures: list[str], reason: str) -> None:
+        failures.append(reason)
+        logger.warning("Model call failed: %s", reason)
 
     @staticmethod
     def _parse(resp: httpx.Response, model: str) -> LLMResponse | None:

@@ -1,5 +1,6 @@
 """Tests for LLMClient interface, FakeLLM, and OpenAICompatibleLLMClient."""
 
+import asyncio
 import json
 
 import httpx
@@ -80,3 +81,18 @@ async def test_rejected_key_stops_at_once_without_leaking_it() -> None:
         await _client(handler, api_key="secret-key").generate([LLMMessage("user", "hi")])
     assert len(seen) == 1
     assert "secret-key" not in str(err.value)
+
+
+@pytest.mark.asyncio
+async def test_hanging_model_is_abandoned_once_and_the_next_one_answers() -> None:
+    seen = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        model = json.loads(request.content)["model"]
+        seen.append(model)
+        if model == "first":
+            await asyncio.sleep(30)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "Hello"}}]})
+
+    resp = await _client(handler, timeout=0.05).generate([LLMMessage("user", "hi")])
+    assert (resp.model, seen) == ("second", ["first", "second"])

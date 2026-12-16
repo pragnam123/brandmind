@@ -44,7 +44,7 @@ docker compose exec api python -m scripts.seed_bengaluru_cafe
 
 Open `http://localhost:8000`, paste the key printed by the second command, and start a run.
 
-**About the model.** The default is Nemotron 3 Ultra, a free open model, through [Kilo Gateway](https://kilo.ai/docs/gateway/authentication) (200 requests an hour without an account). If it is busy the app tries GLM-5.3 and then any free model available. The provider sees your facts and may log them, so use made-up data. `DEMO_MODE=true` skips the model and fills a fixed template.
+**About the model.** The default is Nemotron 3 Ultra, a free open model, through [Kilo Gateway](https://kilo.ai/docs/gateway/authentication) (200 requests an hour without an account). If it is busy or takes over a minute, the app tries GLM-5.3 and then any free model available. The provider sees your facts and may log them, so use made-up data. `DEMO_MODE=true` skips the model and fills a fixed template.
 
 ## Tests
 
