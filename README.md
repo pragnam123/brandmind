@@ -56,7 +56,7 @@ pytest
 python -m evals.run_evals
 ```
 
-`pytest` covers workspace isolation, blocked internal URLs, resuming after a restart, approval hashes, rate limits, model fallback and claim flagging.
+`pytest` covers workspace isolation, blocked internal URLs, the first run on a new database, resuming after a restart, approval hashes, rate limits, model fallback and claim flagging.
 
 The eval script runs 30 checks and all pass: [RESULTS.md](evals/RESULTS.md). They run **without a language model**, so they show that the pipeline behaves and say nothing about writing quality. The 10 search questions use 13 short documents, and plain vector search already gets all of them, so they do not show a benefit from the reranker.
 

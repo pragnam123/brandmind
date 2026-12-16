@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import uuid
 
@@ -119,5 +120,49 @@ async def test_phase3_api_runs_sse_approvals_memories_and_ui() -> None:
             del_resp = await client.delete(f"/memories/{mems[0]['id']}", headers=headers)
             assert del_resp.status_code == 200
             assert del_resp.json()["deleted"] is True
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_first_run_on_a_new_database_does_not_deadlock() -> None:
+    """LangGraph builds its indexes CONCURRENTLY, which used to wait on this request forever."""
+    get_settings.cache_clear()
+    settings = get_settings()
+    if not await _pg_ok(settings.database_url):
+        pytest.skip("PostgreSQL not running")
+
+    engine, session_factory = create_engine_and_sessionmaker(settings.database_url)
+    app = create_app(runner=BrandMindAgentRunner(session_factory, settings=settings))
+
+    async def _override_db():
+        async with session_factory() as s:
+            yield s
+
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        async with engine.begin() as conn:
+            for table in (
+                "checkpoints",
+                "checkpoint_blobs",
+                "checkpoint_writes",
+                "checkpoint_migrations",
+            ):
+                await conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            ws = await client.post(
+                "/workspaces", json={"name": "New", "slug": f"new-{uuid.uuid4().hex[:8]}"}
+            )
+            run = await asyncio.wait_for(
+                client.post(
+                    "/runs",
+                    headers={"X-API-Key": ws.json()["api_key"]},
+                    json={"goal": "First ever run", "channel": "instagram"},
+                ),
+                timeout=20,
+            )
+            assert run.status_code == 201
     finally:
         await engine.dispose()

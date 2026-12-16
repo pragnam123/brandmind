@@ -490,6 +490,14 @@ class BrandMindAgentRunner:
 
         return builder.compile(checkpointer=checkpointer)
 
+    async def prepare_checkpointer(self) -> None:
+        """Create LangGraph's tables. It uses CREATE INDEX CONCURRENTLY, which waits for every
+        open transaction, so it must not first happen inside a web request."""
+        async with AsyncPostgresSaver.from_conn_string(
+            self.settings.checkpoint_database_url
+        ) as checkpointer:
+            await checkpointer.setup()
+
     async def start_run(
         self,
         *,

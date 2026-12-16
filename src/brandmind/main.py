@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
@@ -108,8 +110,14 @@ class MemoryItemResponse(BaseModel):
 
 
 def create_app(runner: BrandMindAgentRunner | None = None) -> FastAPI:
-    app = FastAPI(title="BrandMind AI", version="0.1.0")
     agent_runner = runner or BrandMindAgentRunner(get_session_factory())
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        await agent_runner.prepare_checkpointer()
+        yield
+
+    app = FastAPI(title="BrandMind AI", version="0.1.0", lifespan=lifespan)
 
     @app.get("/", include_in_schema=False)
     async def ui_index() -> FileResponse:
@@ -192,6 +200,8 @@ def create_app(runner: BrandMindAgentRunner | None = None) -> FastAPI:
         workspace: Annotated[Workspace, Depends(get_current_workspace)],
         db: Annotated[AsyncSession, Depends(get_db)],
     ) -> RunCreateResponse:
+        # End this request's transaction: a run can last minutes and uses its own sessions.
+        await db.commit()
         try:
             state = await agent_runner.start_run(
                 workspace_id=workspace.id,
@@ -429,6 +439,7 @@ def create_app(runner: BrandMindAgentRunner | None = None) -> FastAPI:
                 detail=f"Approval already decided ({app_row.status})",
             )
 
+        await db.commit()
         final_state = await agent_runner.resume_run(
             run_id=app_row.run_id,
             approved=req.approved,
