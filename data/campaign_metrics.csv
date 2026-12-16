@@ -1,0 +1,5 @@
+campaign_id,channel,campaign_name,impressions,clicks,conversions,spend_usd,revenue_usd,period
+cmp_01,instagram,Indiranagar Cold Brew Launch,45000,1350,95,420.00,1890.00,2026-11
+cmp_02,google_search,Specialty Espresso Near Me,28000,1120,112,350.00,1680.00,2026-11
+cmp_03,linkedin,Corporate Coffee Subscription,18000,270,18,300.00,540.00,2026-11
+cmp_04,email,Weekend Pour Over Tasting,9500,950,76,45.00,912.00,2026-11

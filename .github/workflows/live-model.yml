@@ -1,0 +1,31 @@
+name: Live model test
+
+# Manual only: calls the real free model.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: docker compose up -d --build --wait --wait-timeout 300
+      - run: docker compose exec -T api python -m scripts.seed_bengaluru_cafe | grep -v 'API Key'
+      - run: |
+          pip install -q playwright
+          playwright install --with-deps chromium
+          python scripts/live_demo.py
+      - if: always()
+        run: docker compose logs api --tail 80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-output
+          path: live-output

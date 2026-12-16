@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BrandMind AI Console</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    h2 { margin: 0 0 10px; font-size: 15px; color: var(--accent); text-transform: uppercase; letter-spacing: .6px; }
+    .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 1200px; margin: 0 auto; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .full { grid-column: 1 / -1; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+    input, textarea, select { width: 100%; background: #0f172a; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-size: 13px; }
+    button { background: var(--accent); color: #082f49; border: none; border-radius: 6px; padding: 8px 12px; font-weight: 600; cursor: pointer; font-size: 13px; margin-top: 8px; }
+    button.ok { background: var(--ok); color: #052e16; }
+    button.bad { background: var(--bad); color: #fff; }
+    button.sec { background: #334155; color: var(--text); }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: #0f172a; border: 1px solid var(--border); }
+    pre { background: #0f172a; border: 1px solid var(--border); padding: 10px; border-radius: 6px; font-size: 12px; overflow: auto; max-height: 220px; white-space: pre-wrap; }
+    .item { border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 13px; }
+    .item:last-child { border-bottom: none; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div style="max-width:1200px;margin:0 auto;">
+    <h1>BrandMind AI — Marketing Agent Console</h1>
+    <div class="sub">Workspace-scoped RAG, long-term memory, LangGraph HITL approvals, and cost/latency telemetry</div>
+  </div>
+
+  <div class="grid">
+    <div class="card full">
+      <h2>1. Workspace &amp; API Key</h2>
+      <div class="row">
+        <input id="apiKey" placeholder="Paste X-API-Key (or click Create Demo Workspace)" style="flex:2;min-width:260px;" />
+        <input id="wsName" value="Bengaluru Coffee Roasters" style="flex:1;min-width:180px;" />
+        <button onclick="createWorkspace()">Create Workspace</button>
+        <button class="sec" onclick="refreshAll()">Refresh Data</button>
+      </div>
+      <div id="wsStatus" class="sub" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. Start Agent Run</h2>
+      <label>Campaign Goal</label>
+      <textarea id="goalInput" rows="2">Draft an Instagram campaign post for Chikmagalur cold brew metrics</textarea>
+      <label>Channel</label>
+      <select id="channelSelect">
+        <option value="instagram">instagram</option>
+        <option value="linkedin">linkedin</option>
+        <option value="email">email</option>
+        <option value="google_search">google_search</option>
+      </select>
+      <button onclick="startRun()">Start Run</button>
+
+      <div id="runMeta" style="margin-top:10px;"></div>
+      <div id="approvalActions" class="row" style="margin-top:8px;display:none;">
+        <button class="ok" onclick="decideApproval(true)">Approve Draft</button>
+        <button class="bad" onclick="decideApproval(false)">Reject Draft</button>
+      </div>
+      <label>Draft &amp; Claim Checks</label>
+      <pre id="draftBox">No active run yet.</pre>
+    </div>
+
+    <div class="card">
+      <h2>3. Live Step Timeline (SSE)</h2>
+      <pre id="timelineBox">Waiting for run events...</pre>
+      <label>Retrieved Sources &amp; Context Audit</label>
+      <pre id="sourcesBox">No sources loaded yet.</pre>
+    </div>
+
+    <div class="card">
+      <h2>4. Ingest Knowledge</h2>
+      <label>Source Type</label>
+      <select id="ingestType">
+        <option value="markdown">markdown</option>
+        <option value="text">text</option>
+        <option value="url">url</option>
+      </select>
+      <label>Content or URL</label>
+      <textarea id="ingestInput" rows="3">Our Chikmagalur single-origin cold brew is steeped for 18 hours and paired with jaggery cardamom tonic.</textarea>
+      <button onclick="ingestDoc()">Ingest</button>
+      <div id="ingestStatus" class="sub" style="margin-top:6px;"></div>
+    </div>
+
+    <div class="card">
+      <h2>5. Workspace Memories</h2>
+      <div class="row">
+        <label style="margin:0;"><input type="checkbox" id="showSuperseded" onchange="loadMemories()" style="width:auto;" /> Show superseded history</label>
+        <button class="sec" onclick="loadMemories()" style="margin-top:0;">Reload</button>
+      </div>
+      <div id="memoriesList" style="margin-top:8px;max-height:220px;overflow:auto;"></div>
+    </div>
+  </div>
+
+  <script>
+    let currentRunId = null;
+    let currentApprovalId = null;
+
+    function headers() {
+      return {
+        "Content-Type": "application/json",
+        "X-API-Key": document.getElementById("apiKey").value.trim()
+      };
+    }
+
+    async function createWorkspace() {
+      const name = document.getElementById("wsName").value.trim() || "Demo Workspace";
+      const slug = "ws-" + Math.random().toString(36).slice(2, 10);
+      const res = await fetch("/workspaces", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({name, slug})
+      });
+      const data = await res.json();
+      document.getElementById("apiKey").value = data.api_key;
+      document.getElementById("wsStatus").textContent = `Workspace ${data.slug} (${data.workspace_id}) created.`;
+      await refreshAll();
+    }
+
+    async function ingestDoc() {
+      const stype = document.getElementById("ingestType").value;
+      const val = document.getElementById("ingestInput").value.trim();
+      const body = stype === "url" ? {source_type: "url", url: val} : {source_type: stype, content: val, source: "ui:" + stype};
+      const res = await fetch("/ingest", {method: "POST", headers: headers(), body: JSON.stringify(body)});
+      const data = await res.json();
+      document.getElementById("ingestStatus").textContent = res.ok
+        ? `Ingested doc ${data.document_id} (${data.chunks_created} chunks, deduped: ${data.chunks_deduped})`
+        : `Error: ${data.detail}`;
+    }
+
+    async function startRun() {
+      const goal = document.getElementById("goalInput").value.trim();
+      const channel = document.getElementById("channelSelect").value;
+      document.getElementById("timelineBox").textContent = "Starting run...\n";
+      const res = await fetch("/runs", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({goal, channel})
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById("draftBox").textContent = JSON.stringify(data, null, 2);
+        return;
+      }
+      currentRunId = data.run_id;
+      currentApprovalId = data.approval_id;
+      document.getElementById("approvalActions").style.display = currentApprovalId ? "flex" : "none";
+      document.getElementById("runMeta").innerHTML =
+        `<span class="pill">Run: ${data.run_id}</span> ` +
+        `<span class="pill">Status: ${data.status}</span> ` +
+        `<span class="pill">Cost: $${Number(data.total_cost_usd).toFixed(6)}</span> ` +
+        `<span class="pill">Latency: ${data.latency_ms} ms</span>`;
+      document.getElementById("draftBox").textContent = JSON.stringify({
+        draft_content: data.draft_content,
+        content_hash: data.content_hash,
+        flagged_claims: data.flagged_claims
+      }, null, 2);
+      await streamEvents(currentRunId);
+      await loadRunDetails(currentRunId);
+    }
+
+    async function streamEvents(runId) {
+      const res = await fetch(`/runs/${runId}/events`, {headers: headers()});
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      document.getElementById("timelineBox").textContent = "";
+      while (true) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, {stream: true});
+        document.getElementById("timelineBox").textContent = buf;
+      }
+    }
+
+    async function loadRunDetails(runId) {
+      const res = await fetch(`/runs/${runId}`, {headers: headers()});
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById("runMeta").innerHTML =
+        `<span class="pill">Run: ${data.id}</span> ` +
+        `<span class="pill">Status: ${data.status}</span> ` +
+        `<span class="pill">Cost: $${Number(data.total_cost_usd).toFixed(6)}</span> ` +
+        `<span class="pill">Latency: ${data.latency_ms} ms</span>`;
+      document.getElementById("sourcesBox").textContent = JSON.stringify({
+        chunks: data.result?.context_chunks || [],
+        context_audit: data.result?.context_audit || [],
+        outbox_posts: data.outbox_posts || []
+      }, null, 2);
+    }
+
+    async function decideApproval(approved) {
+      if (!currentApprovalId) return;
+      const res = await fetch(`/approvals/${currentApprovalId}`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({approved, reviewer: "ui-user"})
+      });
+      const data = await res.json();
+      document.getElementById("approvalActions").style.display = "none";
+      document.getElementById("draftBox").textContent = JSON.stringify(data, null, 2);
+      await streamEvents(currentRunId);
+      await loadRunDetails(currentRunId);
+      await loadMemories();
+    }
+
+    async function loadMemories() {
+      if (!document.getElementById("apiKey").value.trim()) return;
+      const inc = document.getElementById("showSuperseded").checked;
+      const res = await fetch(`/memories?include_superseded=${inc}`, {headers: headers()});
+      if (!res.ok) return;
+      const data = await res.json();
+      const box = document.getElementById("memoriesList");
+      box.innerHTML = data.memories.map(m =>
+        `<div class="item">
+          <strong>[${m.memory_type}]</strong> ${m.content}
+          <div class="sub">source: ${m.source} | conf: ${m.confidence}${m.superseded_by ? " | SUPERSEDED" : ""}</div>
+          <button class="bad" style="padding:3px 8px;font-size:11px;" onclick="deleteMemory('${m.id}')">Delete</button>
+        </div>`
+      ).join("") || "<div class='sub'>No memories yet.</div>";
+    }
+
+    async function deleteMemory(id) {
+      await fetch(`/memories/${id}`, {method: "DELETE", headers: headers()});
+      await loadMemories();
+    }
+
+    async function refreshAll() {
+      await loadMemories();
+      if (currentRunId) await loadRunDetails(currentRunId);
+    }
+  </script>
+</body>
+</html>
