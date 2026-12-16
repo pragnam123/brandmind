@@ -46,6 +46,18 @@ Open `http://localhost:8000`, paste the key printed by the second command, and s
 
 **About the model.** The default is Nemotron 3 Ultra, a free open model, through [Kilo Gateway](https://kilo.ai/docs/gateway/authentication) (200 requests an hour without an account). If it is busy or takes over a minute, the app tries GLM-5.3 and then any free model available. The provider sees your facts and may log them, so use made-up data. `DEMO_MODE=true` skips the model and fills a fixed template.
 
+## Example from a live run
+
+On GitHub Actions, 2026-12-16, with the free model. Goal: *Announce our jaggery cardamom cold brew to office workers*. The model had one fact to work from.
+
+> Office fuel upgrade: Chikmagalur single-origin cold brew, steeped 18 hours, paired with jaggery cardamom tonic. Smooth, spiced, and made for long meetings. Your new desk ritual. #ColdBrew #OfficeLife
+
+It took 58 seconds. The first sentence was backed by the source. "Smooth, spiced, and made for long meetings", "Your new desk ritual" and the hashtags were flagged as having no source. They are harmless marketing lines, which shows that the check is strict. This is one run, not a quality score.
+
+## A bug worth knowing about
+
+The first live test froze on a new database, while every earlier test passed. LangGraph creates its tables on first use with `CREATE INDEX CONCURRENTLY`, which waits for all open transactions. One of those was the web request that had started the run, so each waited for the other. The tables are now created at startup, and the request closes its transaction before a run. A test covers the first run on an empty database.
+
 ## Tests
 
 ```bash
